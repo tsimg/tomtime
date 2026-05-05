@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Time till Tom checks out</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0d0d0d;
+      color: #e8e6e0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Share Tech Mono', 'Courier New', monospace;
+    }
+
+    .wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    .grid {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 120px;
+    }
+
+    .value {
+      font-size: clamp(64px, 14vw, 120px);
+      line-height: 1;
+      letter-spacing: 4px;
+      color: #e8e6e0;
+      transition: color 0.08s;
+    }
+
+    .value.tick {
+      color: #5dcaa5;
+    }
+
+    .label {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: clamp(10px, 1.5vw, 13px);
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      color: #888780;
+      margin-top: 10px;
+    }
+
+    .sep {
+      font-size: clamp(56px, 12vw, 100px);
+      line-height: 1;
+      color: #444441;
+      padding-bottom: 28px;
+      user-select: none;
+    }
+
+    .message {
+      margin-top: 3rem;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: clamp(13px, 2.5vw, 18px);
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: #5f5e5a;
+      font-weight: 400;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #5dcaa5;
+      margin-top: 12px;
+      opacity: 0;
+      transition: opacity 0.05s;
+    }
+
+    .done {
+      font-size: clamp(28px, 6vw, 52px);
+      color: #e8e6e0;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    @media (max-width: 500px) {
+      .sep { display: none; }
+      .unit { min-width: 80px; }
+      .grid { gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="grid" id="grid">
+      <div class="unit">
+        <span class="value" id="days">--</span>
+        <span class="label">days</span>
+      </div>
+      <span class="sep">:</span>
+      <div class="unit">
+        <span class="value" id="hours">--</span>
+        <span class="label">hours</span>
+      </div>
+      <span class="sep">:</span>
+      <div class="unit">
+        <span class="value" id="minutes">--</span>
+        <span class="label">minutes</span>
+      </div>
+      <span class="sep">:</span>
+      <div class="unit">
+        <span class="value" id="seconds">--</span>
+        <span class="label">seconds</span>
+      </div>
+    </div>
+    <div class="dot" id="dot"></div>
+    <div class="message" id="msg">Time till Tom checks out</div>
+  </div>
+
+  <script>
+    /* Target: 2026-05-27 17:00:00 ACST (UTC+9:30) = 2026-05-27T07:30:00Z */
+    const TARGET = Date.UTC(2026, 4, 27, 7, 30, 0);
+
+    function pad(n) { return String(Math.floor(n)).padStart(2, '0'); }
+
+    let ctx = null;
+
+    function beep() {
+      try {
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const g   = ctx.createGain();
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        g.gain.setValueAtTime(0.15, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.1);
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + 0.1);
+      } catch(e) {}
+    }
+
+    document.addEventListener('click', () => {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      ctx.resume();
+    }, { once: true });
+
+    function tick() {
+      const diff = TARGET - Date.now();
+
+      if (diff <= 0) {
+        document.getElementById('grid').style.display = 'none';
+        document.getElementById('dot').style.display  = 'none';
+        const m = document.getElementById('msg');
+        m.textContent  = 'Tom has checked out.';
+        m.style.fontSize = '28px';
+        m.style.color    = '#e8e6e0';
+        m.style.letterSpacing = '2px';
+        return;
+      }
+
+      const total = Math.floor(diff / 1000);
+      const d = Math.floor(total / 86400);
+      const h = Math.floor((total % 86400) / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+
+      document.getElementById('days').textContent    = pad(d);
+      document.getElementById('hours').textContent   = pad(h);
+      document.getElementById('minutes').textContent = pad(m);
+      document.getElementById('seconds').textContent = pad(s);
+
+      ['days','hours','minutes','seconds'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.add('tick');
+        setTimeout(() => el.classList.remove('tick'), 120);
+      });
+
+      const dot = document.getElementById('dot');
+      dot.style.opacity = '1';
+      setTimeout(() => dot.style.opacity = '0', 120);
+
+      beep();
+    }
+
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>
